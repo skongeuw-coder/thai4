@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>เกมจัดกลุ่มคำควบกล้ำ AR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d2b3a;--paper:#fffaf0;--true:#1f5fbf;--false:#d9730d;--ok:#16a34a;--bad:#dc2626}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Sarabun","Noto Sans Thai",Tahoma,sans-serif;font-weight:600;color:var(--ink);background:linear-gradient(160deg,#dff0ff,#fff1d6);user-select:none;-webkit-user-select:none}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:none;z-index:0}
+body.cam #cam{display:block}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;gap:1.2vmin;padding:max(env(safe-area-inset-top),1.5vmin) 2vmin max(env(safe-area-inset-bottom),1.5vmin);z-index:1}
+header{display:flex;flex-wrap:wrap;gap:1vmin;align-items:center;justify-content:space-between}
+.chip{background:rgba(255,250,240,.93);border-radius:2vmin;padding:.6vmin 2vmin;font-size:clamp(18px,3.2vmin,40px);font-weight:800;white-space:nowrap}
+.chip small{font-size:.6em;font-weight:600;margin-right:.5em}
+button{font:inherit;font-weight:800;cursor:pointer;border:0;border-radius:2vmin;background:var(--ink);color:#fff;padding:1vmin 3vmin;font-size:clamp(18px,3.2vmin,40px)}
+button:active{transform:scale(.96)}
+#zones{display:flex;gap:2vmin;flex:0 0 33%;min-height:0}
+.zone{flex:1;border-radius:3vmin;border:.8vmin dashed #fff;padding:1.5vmin;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;transition:transform .2s,background .2s,box-shadow .2s}
+#zT{background:rgba(31,95,191,.92)}#zF{background:rgba(217,115,13,.93)}
+.zone b{font-size:clamp(24px,5vmin,64px);font-weight:800;line-height:1.15}
+.zone span{font-size:clamp(15px,2.6vmin,32px);margin-top:.8vmin;line-height:1.25}
+.zone.hover{box-shadow:0 0 0 1.2vmin #fff;transform:scale(1.03)}
+.zone.ok{background:var(--ok)!important;box-shadow:0 0 0 1.2vmin #bbf7d0}
+.zone.bad{background:var(--bad)!important;animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-2vmin)}75%{transform:translateX(2vmin)}}
+#fb{min-height:clamp(64px,13vmin,170px);display:flex;align-items:center;justify-content:center;text-align:center;border-radius:2.5vmin;padding:1vmin 2vmin;background:rgba(255,250,240,.93);font-size:clamp(20px,3.6vmin,46px);font-weight:800;line-height:1.3}
+#fb.ok{background:#dcfce7;color:#14532d}#fb.bad{background:#fee2e2;color:#7f1d1d}
+#play{flex:1;min-height:0;position:relative}
+#home{position:absolute;left:50%;top:50%;width:1px;height:1px}
+#card{position:fixed;z-index:5;padding:1vmin 4vmin;border-radius:3vmin;background:var(--paper);border:.7vmin solid var(--ink);box-shadow:0 1.2vmin 0 var(--ink);font-size:clamp(48px,11vmin,140px);font-weight:800;line-height:1.3;touch-action:none;cursor:grab;transition:left .45s cubic-bezier(.3,1.6,.5,1),top .45s cubic-bezier(.3,1.6,.5,1),transform .35s,opacity .35s;white-space:nowrap}
+#card.drag{transition:none;cursor:grabbing;transform:scale(1.12) rotate(-2deg);box-shadow:0 2.4vmin 0 rgba(0,0,0,.35)}
+#card.gone{transform:scale(.2);opacity:0}
+.tip{position:fixed;z-index:20;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%);border:.7vmin solid #fff;background:rgba(255,255,255,.25);box-shadow:0 0 0 .4vmin var(--ink)}
+#tI{width:7vmin;height:7vmin;min-width:34px;min-height:34px}#tT{width:5vmin;height:5vmin;min-width:26px;min-height:26px}
+.tip.pin{background:rgba(250,204,21,.85);border-color:#facc15}
+.ov{position:fixed;inset:0;z-index:30;background:rgba(29,43,58,.88);display:flex;align-items:center;justify-content:center;padding:3vmin;overflow:auto}
+.ov.hide{display:none}
+.panel{background:var(--paper);border-radius:4vmin;padding:4vmin;max-width:900px;width:100%;text-align:center;max-height:100%;overflow:auto}
+.panel h1{margin:0 0 1.5vmin;font-size:clamp(30px,6.5vmin,80px);font-weight:800;line-height:1.15}
+.panel p,.panel li{font-size:clamp(18px,3vmin,36px);line-height:1.4;margin:.8vmin 0}
+.panel ul{text-align:left;padding-left:1.4em}
+.row{display:flex;gap:2vmin;justify-content:center;flex-wrap:wrap;margin-top:2vmin}
+.row .alt{background:#64748b}
+.stats{display:flex;gap:2vmin;justify-content:center;flex-wrap:wrap}
+.stats .chip{background:#e8eef6}
+#rv{text-align:left;max-height:34vh;overflow:auto;margin-top:1.5vmin}
+#rv div{background:#fee2e2;border-radius:2vmin;padding:1vmin 2vmin;margin:1vmin 0;font-size:clamp(17px,2.8vmin,32px);line-height:1.35}
+#rv div b{font-size:1.25em}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted></video>
+
+<div id="app">
+  <header>
+    <div class="chip"><small>คะแนน</small><span id="sc">0</span></div>
+    <div class="chip"><small>เวลา</small><span id="tm">00:00</span></div>
+    <div class="chip"><small>คำที่</small><span id="pg">0/30</span></div>
+    <div class="chip" id="st">โหมดเมาส์/สัมผัส</div>
+    <button id="rs">เริ่มใหม่</button>
+  </header>
+  <div id="zones">
+    <div class="zone" id="zT"><b>คำควบกล้ำแท้</b><span>ออกเสียงพยัญชนะ 2 ตัวควบกันจริง ๆ</span></div>
+    <div class="zone" id="zF"><b>คำควบกล้ำไม่แท้</b><span>เขียนเหมือนควบ แต่ออกเสียงไม่ควบ</span></div>
+  </div>
+  <div id="fb">ลากคำไปวางให้ถูกกลุ่ม</div>
+  <div id="play"><div id="home"></div></div>
+</div>
+
+<div id="card">คำ</div>
+<div class="tip" id="tI"></div><div class="tip" id="tT"></div>
+
+<div class="ov" id="startOv">
+  <div class="panel">
+    <h1>🎯 เกมจัดกลุ่มคำควบกล้ำ</h1>
+    <p>ลากคำไปวางในกลุ่มที่ถูกต้อง รวม 30 คำ</p>
+    <ul>
+      <li>🖐️ <b>เล่นด้วยมือผ่านกล้อง:</b> จีบนิ้วโป้งกับนิ้วชี้ที่คำเพื่อหยิบ เลื่อนมือไปยังกลุ่ม แล้วแยกนิ้วเพื่อปล่อย</li>
+      <li>🖱️ <b>หรือใช้เมาส์ / นิ้วบนจอสัมผัส</b> ลากคำได้เลย</li>
+    </ul>
+    <p id="msg"></p>
+    <div class="row">
+      <button id="goCam">เริ่มเล่น (เปิดกล้อง)</button>
+      <button id="goNo" class="alt">เล่นโดยไม่ใช้กล้อง</button>
+    </div>
+  </div>
+</div>
+
+<div class="ov hide" id="endOv">
+  <div class="panel">
+    <h1 id="endT">🎉 เล่นจบแล้ว</h1>
+    <div class="stats">
+      <div class="chip"><small>คะแนน</small><span id="eS"></span></div>
+      <div class="chip"><small>เวลา</small><span id="eT"></span></div>
+      <div class="chip"><small>ถูกในครั้งแรก</small><span id="eC"></span></div>
+    </div>
+    <p id="rvH"></p>
+    <div id="rv"></div>
+    <div class="row"><button id="again">เล่นอีกครั้ง</button></div>
+  </div>
+</div>
+
+<script>
+/* ===== รายการคำ (แก้ไขได้ที่นี่) ===== */
+// คำควบกล้ำแท้: [คำ, ตัวควบ]
+const TRUE_WORDS=[["กรอบ","กร"],["ครู","คร"],["พริก","พร"],["ปราสาท","ปร"],["ตรง","ตร"],["ขรุขระ","ขร"],["กลอง","กล"],["คลอง","คล"],["ปลา","ปล"],["พลอย","พล"],["ใกล้","กล"],["กวาด","กว"],["ขวด","ขว"],["ควาย","คว"],["แปลก","ปล"]];
+// คำควบกล้ำไม่แท้: [คำ, คำอ่าน, เหตุผล]
+const R1="ทร อ่านออกเสียงเป็น ซ",R2="สร อ่านออกเสียงเป็น ส ไม่ออกเสียง ร",R3="ศร อ่านออกเสียงเป็น ส ไม่ออกเสียง ร";
+const FALSE_WORDS=[["ทราย","ซาย",R1],["ทรง","ซง",R1],["ทรุด","ซุด",R1],["ทราม","ซาม",R1],["ทรัพย์","ซับ",R1],["จริง","ซิง","จร อ่านออกเสียงเป็น ซ"],["สร้าง","ส้าง",R2],["เสริม","เสิม",R2],["ศรี","สี",R3],["สระ","สะ",R2],["เศร้า","เส้า",R3],["สร้อย","ส้อย",R2],["ไซร้","ไซ้","ซร อ่านออกเสียงเป็น ซ ไม่ออกเสียง ร"],["ไทร","ไซ",R1],["อินทรี","อิน-ซี",R1]];
+
+const ALL=[
+ ...TRUE_WORDS.map(([w,c])=>({w,t:"T",why:`“${w}” ออกเสียง ${c[0]} กับ ${c[1]} ควบกันจริง`,hint:`ลองอ่านช้า ๆ ว่า “${w}” มี ${c[0]} กับ ${c[1]} ควบเสียงกันไหม`})),
+ ...FALSE_WORDS.map(([w,r,y])=>({w,t:"F",why:`“${w}” อ่านว่า “${r}” เพราะ ${y}`,hint:`“${w}” อ่านว่า “${r}” ลองฟังว่ามีเสียง ร ควบอยู่ไหม`}))
+];
+const TOTAL=ALL.length;
+const $=id=>document.getElementById(id);
+const card=$("card"),zT=$("zT"),zF=$("zF"),fb=$("fb"),cam=$("cam");
+
+let queue=[],idx=0,score=0,wrongs=[],tries=0,firstOk=0,t0=0,tmr=null,locked=true,drag=null,cur=null;
+
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function fmt(s){s=Math.floor(s);return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+function say(t,c){fb.textContent=t;fb.className=c||""}
+function homeXY(){const r=$("home").getBoundingClientRect();return[r.left,r.top]}
+function place(cx,cy){card.style.left=(cx-card.offsetWidth/2)+"px";card.style.top=(cy-card.offsetHeight/2)+"px"}
+function goHome(){const[x,y]=homeXY();place(x,y)}
+function center(){const r=card.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]}
+function inRect(x,y,el,pad=0){const r=el.getBoundingClientRect();return x>r.left-pad&&x<r.right+pad&&y>r.top-pad&&y<r.bottom+pad}
+
+/* ===== ควบคุมเกม ===== */
+function newGame(){
+  queue=shuffle(ALL);idx=0;score=0;wrongs=[];firstOk=0;
+  $("sc").textContent=0;$("startOv").classList.add("hide");$("endOv").classList.add("hide");
+  clearInterval(tmr);t0=Date.now();tmr=setInterval(()=>{$("tm").textContent=fmt((Date.now()-t0)/1000)},250);$("tm").textContent="00:00";
+  showWord();
+}
+function showWord(){
+  cur=queue[idx];tries=0;locked=false;
+  $("pg").textContent=`${idx+1}/${TOTAL}`;
+  card.textContent=cur.w;card.classList.remove("gone","drag");
+  card.style.transition="none";goHome();void card.offsetWidth;card.style.transition="";
+  say("ลากคำไปวางให้ถูกกลุ่ม");
+}
+function drop(){
+  card.classList.remove("drag");zT.classList.remove("hover");zF.classList.remove("hover");
+  const[cx,cy]=center();
+  const z=inRect(cx,cy,zT)?zT:inRect(cx,cy,zF)?zF:null;
+  if(!z){goHome();return}
+  const ans=(z===zT)?"T":"F";
+  if(ans===cur.t){
+    locked=true;tries++;
+    const pts=tries===1?10:5;score+=pts;if(tries===1)firstOk++;
+    $("sc").textContent=score;
+    z.classList.add("ok");say(`✅ ถูกต้อง! +${pts} คะแนน — ${cur.why}`,"ok");
+    const r=z.getBoundingClientRect();place(r.left+r.width/2,r.top+r.height/2);card.classList.add("gone");
+    setTimeout(()=>{z.classList.remove("ok");idx++;idx>=TOTAL?finish():showWord()},2200);
+  }else{
+    tries++;if(!wrongs.includes(cur))wrongs.push(cur);
+    z.classList.add("bad");setTimeout(()=>z.classList.remove("bad"),500);
+    say(`❌ ยังไม่ถูก ลองใหม่นะ — คำใบ้: ${cur.hint}`,"bad");goHome();
+  }
+}
+function finish(){
+  clearInterval(tmr);locked=true;
+  const sec=(Date.now()-t0)/1000;
+  $("eS").textContent=`${score}/${TOTAL*10}`;$("eT").textContent=fmt(sec);$("eC").textContent=`${firstOk}/${TOTAL}`;
+  const rv=$("rv");rv.innerHTML="";
+  if(wrongs.length){
+    $("endT").textContent="🎉 เล่นจบแล้ว เก่งมาก!";
+    $("rvH").textContent=`ทบทวนคำที่เคยวางผิด ${wrongs.length} คำ`;
+    wrongs.forEach(o=>{const d=document.createElement("div");d.innerHTML=`<b>${o.w}</b> → ${o.t==="T"?"คำควบกล้ำแท้":"คำควบกล้ำไม่แท้"}<br>${o.why}`;rv.appendChild(d)});
+  }else{
+    $("endT").textContent="🏆 สุดยอด! ถูกทุกคำ";
+    $("rvH").textContent="ไม่มีข้อที่ผิดเลย";
+  }
+  $("endOv").classList.remove("hide");
+}
+$("rs").onclick=newGame;$("again").onclick=newGame;
+
+/* ===== ลาก (เมาส์ / สัมผัส / มือ) ===== */
+function startDrag(x,y){
+  if(locked||drag)return false;
+  const[cx,cy]=center();drag={dx:cx-x,dy:cy-y};card.classList.add("drag");return true;
+}
+function moveDrag(x,y){
+  if(!drag)return;place(x+drag.dx,y+drag.dy);
+  const[cx,cy]=center();
+  zT.classList.toggle("hover",inRect(cx,cy,zT));zF.classList.toggle("hover",inRect(cx,cy,zF));
+}
+function endDrag(){if(!drag)return;drag=null;drop()}
+card.addEventListener("pointerdown",e=>{if(handDrag)return;card.setPointerCapture(e.pointerId);startDrag(e.clientX,e.clientY);e.preventDefault()});
+card.addEventListener("pointermove",e=>{if(!handDrag)moveDrag(e.clientX,e.clientY)});
+card.addEventListener("pointerup",()=>{if(!handDrag)endDrag()});
+card.addEventListener("pointercancel",()=>{if(!handDrag)endDrag()});
+addEventListener("resize",()=>{if(!drag&&!locked)goHome()});
+
+/* ===== กล้อง + MediaPipe ===== */
+const VER="0.10.14";
+const WASM=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}/wasm`;
+const MODEL="https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+let landmarker=null,handDrag=false,pinching=false,sx=0,sy=0,hasPos=false,lastVT=-1;
+
+async function openCamera(){
+  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false});
+  cam.srcObject=s;await cam.play();document.body.classList.add("cam");
+}
+async function loadHands(){
+  const m=await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}/+esm`);
+  const fs=await m.FilesetResolver.forVisionTasks(WASM);
+  for(const d of ["GPU","CPU"]){
+    try{return await m.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:"VIDEO",numHands:1,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5})}catch(e){if(d==="CPU")throw e}
+  }
+}
+function toScreen(l){
+  const vw=cam.videoWidth,vh=cam.videoHeight,W=innerWidth,H=innerHeight,k=Math.max(W/vw,H/vh);
+  return[W-(l.x*vw*k+(W-vw*k)/2),l.y*vh*k+(H-vh*k)/2];   // กลับซ้ายขวาให้ตรงกับภาพกระจก
+}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function showTip(el,p,on){el.style.display="block";el.style.left=p[0]+"px";el.style.top=p[1]+"px";el.classList.toggle("pin",on)}
+function hideTips(){$("tI").style.display=$("tT").style.display="none"}
+function onHand(lm){
+  if(!lm){hideTips();hasPos=false;if(pinching){pinching=false;if(handDrag){handDrag=false;endDrag()}}return}
+  const pi=toScreen(lm[8]),pt=toScreen(lm[4]);
+  const tx=(pi[0]+pt[0])/2,ty=(pi[1]+pt[1])/2;
+  if(!hasPos){sx=tx;sy=ty;hasPos=true}else{sx+=(tx-sx)*.55;sy+=(ty-sy)*.55}
+  const ratio=dist(lm[4],lm[8])/(dist(lm[0],lm[9])||1);
+  if(!pinching&&ratio<.32)pinching=true;else if(pinching&&ratio>.55)pinching=false;
+  showTip($("tI"),pi,pinching);showTip($("tT"),pt,pinching);
+  if(pinching&&!handDrag&&!drag&&inRect(sx,sy,card,50)){if(startDrag(sx,sy))handDrag=true}
+  if(handDrag){if(pinching)moveDrag(sx,sy);else{handDrag=false;endDrag()}}
+}
+function loop(){
+  if(landmarker&&cam.readyState>=2&&cam.currentTime!==lastVT){
+    lastVT=cam.currentTime;
+    try{onHand(landmarker.detectForVideo(cam,performance.now()).landmarks[0])}catch(e){}
+  }
+  requestAnimationFrame(loop);
+}
+
+$("goNo").onclick=()=>{$("st").textContent="โหมดเมาส์/สัมผัส (ไม่ใช้กล้อง)";newGame()};
+$("goCam").onclick=async()=>{
+  const msg=$("msg");let camOk=false;
+  msg.textContent="กำลังเปิดกล้อง… กรุณากด “อนุญาต”";
+  try{await openCamera();camOk=true}catch(e){msg.textContent="เปิดกล้องไม่ได้ จึงเล่นบนพื้นสีปกติด้วยเมาส์/นิ้วสัมผัสแทน";$("st").textContent="ไม่มีกล้อง: ใช้เมาส์/สัมผัส";setTimeout(newGame,1800);return}
+  msg.textContent="กำลังโหลดระบบจับมือ… (ต้องต่ออินเทอร์เน็ต)";
+  try{landmarker=await loadHands();$("st").textContent="🖐️ กล้องพร้อม: จีบนิ้วเพื่อหยิบ";loop()}
+  catch(e){$("st").textContent="กล้องเปิด แต่จับมือไม่ได้: ใช้เมาส์/สัมผัส"}
+  newGame();
+};
+</script>
+</body>
+</html>
